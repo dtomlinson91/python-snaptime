@@ -1,11 +1,11 @@
-<!-- cfb:begin slug=writing-style version=3 hash=a64d051f -->
+<!-- cfb:begin slug=writing-style version=4 hash=0aa66ec9 -->
 ---
 description: write a comment, docstring, doc, README, commit message, PR description, or error or log text
 ---
 
 ## Writing style
 
-Write the text that goes into the repo or to other people in Simplified Technical English (from ASD-STE100): code comments and docstrings, docs, READMEs, CLAUDE.md, skill and tool descriptions, commit messages, PR descriptions, and error and log messages. A reader must get the meaning at the first reading. Where a kind of text has its own format rules, such as the one-line, lower-case format of a code comment, those rules win. These rules do not apply to code, to quoted logs and output, to text that someone else wrote, or to UI text. UI text is the labels, help text and messages that an app shows its users, and it has its own rules.
+Write the text that goes into the repo or to other people in Simplified Technical English (from ASD-STE100): code comments and docstrings, docs, READMEs, AGENTS.md and CLAUDE.md, skill and tool descriptions, commit messages, PR descriptions, and error and log messages. A reader must get the meaning at the first reading. Where a kind of text has its own format rules, such as the one-line, lower-case format of a code comment, those rules win. These rules do not apply to code, to quoted logs and output, to text that someone else wrote, or to UI text. UI text is the labels, help text and messages that an app shows its users, and it has its own rules.
 
 - Use the active voice. Use the passive only when the actor is unknown or not important.
 - Use plain verbs, not phrasal verbs: "start", not "spin up". "Remove", not "take off".

@@ -1,4 +1,4 @@
-<!-- cfb:begin slug=comments version=4 hash=b25fba99 -->
+<!-- cfb:begin slug=comments version=5 hash=702d8411 -->
 ---
 description: write or change a code comment in any file, not a docstring or doc comment
 ---
@@ -35,7 +35,7 @@ requests = "*"
 index = {l.id: l for l in listings}
 ```
 
-A comment must read the same whether a person or Claude wrote it. Do not:
+A comment must read the same whether a person or an agent wrote it. Do not:
 
 - Narrate the code (`# loop through the listings`).
 - Describe the change or the history of the code (`# now uses X`, `# fixed`, `# previously`).
