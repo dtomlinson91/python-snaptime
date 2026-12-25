@@ -1,4 +1,4 @@
-<!-- cfb:begin slug=comments version=5 hash=702d8411 -->
+<!-- cfb:begin slug=comments version=6 hash=fe94ec7b -->
 ---
 description: write or change a code comment in any file, not a docstring or doc comment
 ---
@@ -41,7 +41,7 @@ A comment must read the same whether a person or an agent wrote it. Do not:
 - Describe the change or the history of the code (`# now uses X`, `# fixed`, `# previously`).
 - Refer to the conversation or the request (`# as requested`).
 - Explain a design decision, an alternative, or why the code has this form and not another. Put that in the PR description or the ticket.
-- Put a ticket ID (`DAT-1234`) in a comment, a log message or an error message.
+- Put a ticket ID (`DAT-1234`) in a comment.
 - Leave commented-out code.
 
 Format:

@@ -25,5 +25,5 @@ A Python library that changes `datetime` objects with Splunk-style relative time
 |python-docstrings.md: write or change a Python docstring
 |python-type-annotations.md: write or change a Python function signature or a type annotation
 |ruff.md: finish a change to Python code in a repo that lints or formats with ruff
-|writing-style.md: write a comment, docstring, doc, README, commit message, PR description, or error or log text
+|writing-style.md: write a comment, docstring, doc, README, commit message, PR text, or error or log text, not UI text
 <!-- cfb:index-end -->

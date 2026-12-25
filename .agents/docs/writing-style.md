@@ -1,6 +1,6 @@
-<!-- cfb:begin slug=writing-style version=4 hash=0aa66ec9 -->
+<!-- cfb:begin slug=writing-style version=5 hash=a1c026c9 -->
 ---
-description: write a comment, docstring, doc, README, commit message, PR description, or error or log text
+description: write a comment, docstring, doc, README, commit message, PR text, or error or log text, not UI text
 ---
 
 ## Writing style
@@ -18,6 +18,7 @@ Write the text that goes into the repo or to other people in Simplified Technica
 - Use one word for one thing, and use it every time.
 - Use the verb, not a noun made from it: "analyze the log", not "perform an analysis of the log".
 - Keep each hedge: "may have failed" stays "may have failed". Do not add a claim that you cannot support.
+- Do not put a ticket ID, such as `PLEX-21`, in an error message or a log message.
 - Do not use marketing words such as seamless, robust or powerful. Give the measurement instead.
 - Use the simple tenses. Use the present perfect only when it adds information, for example "the job has completed".
 <!-- cfb:end slug=writing-style -->

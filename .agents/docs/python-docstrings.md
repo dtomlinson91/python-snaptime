@@ -1,4 +1,4 @@
-<!-- cfb:begin slug=python-docstrings version=4 hash=8f5d7760 -->
+<!-- cfb:begin slug=python-docstrings version=5 hash=1d3edcf5 -->
 ---
 description: write or change a Python docstring
 ---
@@ -7,12 +7,12 @@ description: write or change a Python docstring
 
 These rules apply to each docstring that you write or change. Do not rewrite other docstrings. A linter rule that the repo enforces wins over these rules.
 
-A FastAPI route handler has its own docstring rules: read python-fastapi.md first.
+For a FastAPI route handler, do not add `Args:`, `Returns:` or `Raises:` sections, because FastAPI shows the docstring in the API docs. If the index has python-fastapi.md, read it too.
 
-- Follow the standard format of the repo. A format that a tool parses wins over these rules.
+- Use the Google style in the Format section below, with types, also when other docstrings in the repo have no types. If the repo uses another style, such as NumPy, use that style. A format that a tool parses wins over both.
 - The summary says what the function does, not how it does it.
 - Write for the caller. Give what a caller needs to write a correct call: what to pass, what comes back, what can fail. Do not explain the implementation, how other code calls this function, or the project facts that made a parameter necessary. Describe a parameter by what the caller passes and how the result changes.
-- Do not put inline comments in a docstring. Put the information in the summary or the description.
+- Do not write a `#` comment inside a docstring, for example `# sorted by ID`. Put the information in the summary or the description.
 - Do not put design decisions, ticket IDs, emojis or em dashes in a docstring.
 - Text that renders for users follows its own convention, for example CLI help text. Do not rewrite it to match these rules.
 
