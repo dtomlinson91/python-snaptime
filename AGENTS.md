@@ -10,6 +10,8 @@ A Python library that changes `datetime` objects with Splunk-style relative time
 - `just lint` runs `ruff check --fix` and then `ruff format` on `python_snaptime/` and `tests/`.
 - Ruff reads `pyproject.toml` for the package and `tests/ruff.toml` for the tests.
 - The minimum Python version is 3.10.
+- Support pendulum 3 only. Do not add code, tests or type checks for pendulum 2. `pyproject.toml` still allows `pendulum>=2`. Do not change that constraint, because the maintainer changes it later.
+- Each public function accepts `datetime.datetime` (with `tzinfo`) and `pendulum.DateTime`, and returns the type that it receives. Show this with `typing.overload`, as `snap` in `python_snaptime/main.py` does. Test both input types, and assert the exact return type.
 - `tests.yml` runs the tests on each Python version in its matrix, for each push to `main` and each PR. Add a new Python version to the matrix when the project supports it.
 - `[tool.pyright]` sets strict mode for the package and ignores `tests/`. Keep the package free of Pyright errors.
 - Do not set the version by hand. `uv-dynamic-versioning` gets it from the git tag. A Hatch build hook writes it to `python_snaptime/__version__.py`.
