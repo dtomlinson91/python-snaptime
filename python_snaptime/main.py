@@ -57,7 +57,13 @@ def _transform_datetime(
     week_start: Weekday,
 ) -> pendulum.DateTime | dt.datetime | pendulum.Date | dt.date:
     if isinstance(dtm, pendulum.DateTime):
-        return _apply_snaptimes(dtm, snaptimes, week_start)
+        if dtm.tzinfo is None or dtm.tz is not None:
+            return _apply_snaptimes(dtm, snaptimes, week_start)
+        # pendulum drops a tzinfo that is not a pendulum timezone when it shifts a pendulum.DateTime
+        local = dt.datetime.combine(dtm.date(), dtm.time()).replace(tzinfo=dtm.tzinfo, fold=dtm.fold)
+        result = apply(local, snaptimes, week_start=week_start)
+        time = (result.hour, result.minute, result.second, result.microsecond)
+        return pendulum.DateTime(result.year, result.month, result.day, *time, tzinfo=result.tzinfo, fold=result.fold)
     if isinstance(dtm, dt.datetime):
         result = _apply_snaptimes(to_pendulum(dtm), snaptimes, week_start)
         if dtm.tzinfo is not None and dtm.tzinfo.utcoffset(dtm) is not None:
