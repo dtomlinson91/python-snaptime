@@ -12,6 +12,7 @@ from python_snaptime.exceptions import SnaptimeError
 from python_snaptime.handlers import handle_timesnapping
 from python_snaptime.models import Unit, Weekday
 from python_snaptime.parsers import parse, to_string
+from python_snaptime.timezones import to_pendulum
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -48,7 +49,7 @@ def _transform_datetime(
     if isinstance(dtm, pendulum.DateTime):
         return _apply_snaptimes(dtm, snaptimes, week_start)
     if isinstance(dtm, dt.datetime):
-        result = _apply_snaptimes(pendulum.instance(dtm), snaptimes, week_start)
+        result = _apply_snaptimes(to_pendulum(dtm), snaptimes, week_start)
         if dtm.tzinfo is not None and dtm.tzinfo.utcoffset(dtm) is not None:
             # aware
             return dt.datetime.fromtimestamp(result.timestamp(), tz=dtm.tzinfo)
