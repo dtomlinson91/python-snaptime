@@ -12,6 +12,7 @@ from python_snaptime.exceptions import SnaptimeError
 from python_snaptime.handlers import handle_timesnapping
 from python_snaptime.models import Unit, Weekday
 from python_snaptime.parsers import parse, to_string
+from python_snaptime.timezones import to_pendulum
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -46,7 +47,7 @@ def _convert_to_datetime(dtm: pendulum.DateTime, tz: dt.tzinfo) -> dt.datetime:
         result = local.replace(tzinfo=tz, fold=fold)
         if result.utcoffset() == dtm.utcoffset():
             return result
-    # pendulum uses a fixed utc offset for a tzinfo that it does not recognize
+    # a pytz timezone keeps one utc offset, so no fold matches after a clock change
     return local.replace(tzinfo=dtm.tzinfo, fold=dtm.fold).astimezone(tz)
 
 
@@ -56,9 +57,15 @@ def _transform_datetime(
     week_start: Weekday,
 ) -> pendulum.DateTime | dt.datetime | pendulum.Date | dt.date:
     if isinstance(dtm, pendulum.DateTime):
-        return _apply_snaptimes(dtm, snaptimes, week_start)
+        if dtm.tzinfo is None or dtm.tz is not None:
+            return _apply_snaptimes(dtm, snaptimes, week_start)
+        # pendulum drops a tzinfo that is not a pendulum timezone when it shifts a pendulum.DateTime
+        local = dt.datetime.combine(dtm.date(), dtm.time()).replace(tzinfo=dtm.tzinfo, fold=dtm.fold)
+        result = apply(local, snaptimes, week_start=week_start)
+        time = (result.hour, result.minute, result.second, result.microsecond)
+        return pendulum.DateTime(result.year, result.month, result.day, *time, tzinfo=result.tzinfo, fold=result.fold)
     if isinstance(dtm, dt.datetime):
-        result = _apply_snaptimes(pendulum.instance(dtm), snaptimes, week_start)
+        result = _apply_snaptimes(to_pendulum(dtm), snaptimes, week_start)
         if dtm.tzinfo is not None and dtm.tzinfo.utcoffset(dtm) is not None:
             # aware
             return _convert_to_datetime(result, dtm.tzinfo)

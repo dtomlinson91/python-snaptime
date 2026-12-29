@@ -3,6 +3,7 @@ import time
 from collections.abc import Callable
 from dataclasses import FrozenInstanceError
 from datetime import date, datetime, timedelta, timezone, tzinfo
+from importlib.resources import files
 from zoneinfo import ZoneInfo
 
 import pendulum
@@ -23,6 +24,28 @@ from python_snaptime import (
     snap_now,
     snap_range,
 )
+
+
+class LondonTimezone(tzinfo):
+    zoneinfo = ZoneInfo("Europe/London")
+
+    def utcoffset(self, dt: datetime | None) -> timedelta | None:
+        return None if dt is None else self.zoneinfo.utcoffset(dt.replace(tzinfo=self.zoneinfo))
+
+    def dst(self, dt: datetime | None) -> timedelta | None:
+        return None if dt is None else self.zoneinfo.dst(dt.replace(tzinfo=self.zoneinfo))
+
+    def tzname(self, dt: datetime | None) -> str | None:
+        return None if dt is None else self.zoneinfo.tzname(dt.replace(tzinfo=self.zoneinfo))
+
+
+@pytest.fixture(params=["zoneinfo_without_key", "zoneinfo_with_unknown_key", "custom_tzinfo"])
+def london_tz(request: pytest.FixtureRequest) -> tzinfo:
+    if request.param == "custom_tzinfo":
+        return LondonTimezone()
+    key = "Unknown/Key" if request.param == "zoneinfo_with_unknown_key" else None
+    with files("tzdata").joinpath("zoneinfo", "Europe", "London").open("rb") as file:
+        return ZoneInfo.from_file(file, key=key)
 
 
 class TestSnap:
@@ -481,6 +504,104 @@ class TestSnap:
         # assert
         assert result.tzinfo is tz
         assert result == datetime(2024, 12, 29, 22, 0, 0, 0, tzinfo=tz)
+
+    @pytest.mark.parametrize(
+        "day,snaptime,expected",
+        [
+            (26, "+1d", "2024-10-27T12:00:00+00:00"),
+            (26, "+1mon", "2024-11-26T12:00:00+00:00"),
+            (27, "@d", "2024-10-27T00:00:00+01:00"),
+            (27, "@w", "2024-10-21T00:00:00+01:00"),
+        ],
+    )
+    def test_snap_datetime_unrecognized_tzinfo_across_dst(
+        self, london_tz: tzinfo, day: int, snaptime: str, expected: str
+    ):
+        # arrange
+        dtm = datetime(2024, 10, day, 12, tzinfo=london_tz)
+
+        # act
+        result = snap(dtm, snaptime)
+
+        # assert
+        # clocks in london went from 02:00 back to 01:00 on 27 october
+        assert result.isoformat() == expected
+        assert type(result) is datetime
+        assert result.tzinfo is london_tz
+
+    @pytest.mark.parametrize(
+        "day,snaptime,expected",
+        [
+            (26, "now", "2024-10-26T12:00:00+01:00"),
+            (26, "+24h", "2024-10-27T11:00:00+00:00"),
+            (26, "+1d", "2024-10-27T12:00:00+00:00"),
+            (27, "@d", "2024-10-27T00:00:00+01:00"),
+            (27, "@h-11h", "2024-10-27T01:00:00+00:00"),
+        ],
+    )
+    def test_snap_pendulum_zoneinfo_across_dst(self, day: int, snaptime: str, expected: str):
+        # arrange
+        dtm = pendulum.DateTime(2024, 10, day, 12, tzinfo=ZoneInfo("Europe/London"))
+
+        # act
+        result = snap(dtm, snaptime)
+
+        # assert
+        assert result.isoformat() == expected
+        assert type(result) is pendulum.DateTime
+        assert result.tzinfo is dtm.tzinfo
+
+    def test_snap_pendulum_unrecognized_tzinfo_across_dst(self, london_tz: tzinfo):
+        # arrange
+        dtm = pendulum.DateTime(2024, 10, 26, 12, tzinfo=london_tz)
+
+        # act
+        result = snap(dtm, "+1d")
+
+        # assert
+        assert result.isoformat() == "2024-10-27T12:00:00+00:00"
+        assert type(result) is pendulum.DateTime
+        assert result.tzinfo is london_tz
+
+    def test_snap_datetime_pytz_style_tzinfo_across_dst(self):
+        # arrange
+        class PytzTimezone(tzinfo):
+            zone = "Europe/London"
+
+            def localize(self, dt: datetime) -> datetime:
+                return dt.replace(tzinfo=self)
+
+            def utcoffset(self, dt: datetime | None) -> timedelta | None:
+                return timedelta(hours=1)
+
+            def fromutc(self, dt: datetime) -> datetime:
+                return dt.replace(tzinfo=timezone.utc).astimezone(ZoneInfo(self.zone)).replace(tzinfo=self)
+
+        dtm = PytzTimezone().localize(datetime(2024, 10, 26, 12))
+
+        # act
+        result = snap(dtm, "+1d")
+
+        # assert
+        assert type(result) is datetime
+        assert result.replace(tzinfo=None) == datetime(2024, 10, 27, 12)
+
+    @pytest.mark.parametrize("snaptime,hour", [("now", 12), ("+1h", 13), ("@d", 0)])
+    def test_snap_datetime_tzinfo_without_offset(self, snaptime: str, hour: int):
+        # arrange
+        class NoOffset(tzinfo):
+            def utcoffset(self, dt: datetime | None) -> timedelta | None:
+                return None
+
+            def tzname(self, dt: datetime | None) -> str | None:
+                return None
+
+        # act
+        result = snap(datetime(2024, 10, 27, 12, tzinfo=NoOffset()), snaptime)
+
+        # assert
+        assert type(result) is datetime
+        assert result == datetime(2024, 10, 27, hour)
 
     def test_snap_datetime_zoneinfo_across_dst(self):
         # arrange
@@ -1193,6 +1314,23 @@ class TestSnapRange:
         assert result == (datetime(2024, 12, 29, tzinfo=tz), datetime(2024, 12, 29, 23, 59, 59, 999999, tzinfo=tz))
         assert all(type(result_dtm) is datetime for result_dtm in result)
         assert all(result_dtm.tzinfo is tz for result_dtm in result)
+
+    @pytest.mark.parametrize("input_type", [pendulum.DateTime, datetime], ids=["pendulum", "datetime"])
+    @pytest.mark.parametrize(
+        "inclusive,end",
+        [(False, "2024-10-28T00:00:00+00:00"), (True, "2024-10-27T23:59:59.999999+00:00")],
+    )
+    def test_snap_range_unrecognized_tzinfo_across_dst(
+        self, london_tz: tzinfo, input_type: type[datetime], inclusive: bool, end: str
+    ):
+        # act
+        result = snap_range(input_type(2024, 10, 27, 12, tzinfo=london_tz), "@d", "+1d@d", inclusive=inclusive)
+
+        # assert
+        assert [result_dtm.isoformat() for result_dtm in result] == ["2024-10-27T00:00:00+01:00", end]
+        for result_dtm in result:
+            assert type(result_dtm) is input_type
+            assert result_dtm.tzinfo is london_tz
 
     @pytest.mark.parametrize("dtm", [pendulum.datetime(2024, 12, 30, 18), datetime(2024, 12, 30, 18)])
     def test_snap_range_empty_inclusive(self, dtm: datetime):
