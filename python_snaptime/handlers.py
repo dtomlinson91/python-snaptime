@@ -5,6 +5,15 @@ import pendulum
 from python_snaptime.models import Action, Snaptime, Unit, Weekday
 
 
+def _localize(local: pendulum.DateTime, dtm: pendulum.DateTime) -> pendulum.DateTime:
+    parts = (local.year, local.month, local.day, local.hour, local.minute, local.second, local.microsecond)
+    result = dtm.create(*parts, tz=dtm.tz, fold=dtm.fold)
+    if result.naive() != local:
+        # pendulum moves a local time that does not exist forward with fold=1 and back with fold=0
+        result = dtm.create(*parts, tz=dtm.tz, fold=1)
+    return result
+
+
 def _handle_snap_cases(
     snap: Snaptime, dtm: pendulum.DateTime, week_start: Weekday = Weekday.MONDAY
 ) -> pendulum.DateTime:
@@ -12,29 +21,29 @@ def _handle_snap_cases(
         msg = "Time integer is allowed for SNAP action only with seconds, minutes or hours."
         raise ValueError(msg)
     multiple = 1 if snap.time_int is None else snap.time_int
-    # set() floors in local wall time and keeps fold across a DST change
+    local = dtm.naive()
     if snap.unit == Unit.SECOND:
-        dtm = dtm.start_of("second")
-        dtm = dtm.set(second=dtm.second - dtm.second % multiple)
+        local = local.start_of("second")
+        local = local.set(second=local.second - local.second % multiple)
     elif snap.unit == Unit.MINUTE:
-        dtm = dtm.start_of("minute")
-        dtm = dtm.set(minute=dtm.minute - dtm.minute % multiple)
+        local = local.start_of("minute")
+        local = local.set(minute=local.minute - local.minute % multiple)
     elif snap.unit == Unit.HOUR:
-        dtm = dtm.start_of("hour")
-        dtm = dtm.set(hour=dtm.hour - dtm.hour % multiple)
+        local = local.start_of("hour")
+        local = local.set(hour=local.hour - local.hour % multiple)
     elif snap.unit == Unit.DAY:
-        dtm = dtm.start_of("day")
+        local = local.start_of("day")
     elif snap.unit == Unit.WEEK:
         first_day = week_start if snap.weekday is None else snap.weekday
-        dtm = dtm.subtract(days=(dtm.weekday() - first_day) % 7).start_of("day")
+        local = local.subtract(days=(local.weekday() - first_day) % 7).start_of("day")
     elif snap.unit == Unit.MONTH:
-        dtm = dtm.start_of("month")
+        local = local.start_of("month")
     elif snap.unit == Unit.QUARTER:
-        month = (((dtm.month - 1) // 3) * 3) + 1
-        dtm = dtm.set(month=month, day=1, hour=0, minute=0, second=0, microsecond=0)
+        month = (((local.month - 1) // 3) * 3) + 1
+        local = local.set(month=month, day=1, hour=0, minute=0, second=0, microsecond=0)
     elif snap.unit == Unit.YEAR:
-        dtm = dtm.start_of("year")
-    return dtm
+        local = local.start_of("year")
+    return _localize(local, dtm)
 
 
 def _handle_addition_cases(snap: Snaptime, dtm: pendulum.DateTime) -> pendulum.DateTime:

@@ -513,6 +513,38 @@ class TestSnap:
         assert result.tzinfo is dtm.tzinfo
 
     @pytest.mark.parametrize(
+        "dtm,snaptime,expected",
+        [
+            (
+                datetime(2024, 3, 10, 3, 30, tzinfo=ZoneInfo("America/New_York")),
+                "@2h",
+                "2024-03-10T03:00:00-04:00",
+            ),
+            (
+                datetime(2024, 10, 6, 2, 45, tzinfo=ZoneInfo("Australia/Lord_Howe")),
+                "@h",
+                "2024-10-06T02:30:00+11:00",
+            ),
+        ],
+        ids=["new_york", "lord_howe"],
+    )
+    @pytest.mark.parametrize("input_type", [pendulum.DateTime, datetime], ids=["pendulum", "datetime"])
+    def test_snap_hour_that_does_not_exist(
+        self, input_type: type[datetime], dtm: datetime, snaptime: str, expected: str
+    ):
+        # arrange
+        if input_type is pendulum.DateTime:
+            dtm = pendulum.instance(dtm)
+
+        # act
+        result = snap(dtm, snaptime)
+
+        # assert
+        assert result.isoformat() == expected
+        assert type(result) is input_type
+        assert result.tzinfo is dtm.tzinfo
+
+    @pytest.mark.parametrize(
         "make_datetime",
         [
             lambda day: pendulum.datetime(2024, 11, day, 12, tz="America/Havana", fold=1),
