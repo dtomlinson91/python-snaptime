@@ -204,11 +204,12 @@ def snap_range(
     """
     start_dtm = snap(dtm, start, week_start=week_start)
     end_dtm = snap(dtm, end, week_start=week_start)
-    if _get_elapsed_time(start_dtm, end_dtm) < dt.timedelta(0):
+    elapsed = _get_elapsed_time(start_dtm, end_dtm)
+    if elapsed < dt.timedelta(0):
         msg = f"The start of the range ({start!r}) is after the end ({end!r})."
         raise SnaptimeError(msg)
     if inclusive:
-        if start_dtm == end_dtm:
+        if elapsed == dt.timedelta(0):
             msg = f"The range from {start!r} to {end!r} is empty. An inclusive range must not be empty."
             raise SnaptimeError(msg)
         end_dtm -= dt.timedelta(microseconds=1) if isinstance(end_dtm, dt.datetime) else dt.timedelta(days=1)
