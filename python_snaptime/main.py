@@ -47,7 +47,7 @@ def _convert_to_datetime(dtm: pendulum.DateTime, tz: dt.tzinfo) -> dt.datetime:
         result = local.replace(tzinfo=tz, fold=fold)
         if result.utcoffset() == dtm.utcoffset():
             return result
-    # pendulum uses a fixed utc offset for a tzinfo that it does not recognize
+    # a pytz timezone keeps one utc offset, so no fold matches after a clock change
     return local.replace(tzinfo=dtm.tzinfo, fold=dtm.fold).astimezone(tz)
 
 
