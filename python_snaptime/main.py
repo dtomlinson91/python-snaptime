@@ -134,6 +134,17 @@ def snap(
     return apply(dtm, parse(snap), week_start=week_start)
 
 
+def _get_elapsed_time(start: dt.date, end: dt.date) -> dt.timedelta:
+    if not isinstance(start, dt.datetime) or not isinstance(end, dt.datetime):
+        return dt.timedelta(days=end.toordinal() - start.toordinal())
+    elapsed = dt.datetime.combine(end.date(), end.time()) - dt.datetime.combine(start.date(), start.time())
+    start_offset, end_offset = start.utcoffset(), end.utcoffset()
+    if start_offset is None or end_offset is None:
+        return elapsed
+    # python ignores the utc offsets when it compares or subtracts datetimes with the same tzinfo
+    return elapsed - (end_offset - start_offset)
+
+
 @overload
 def snap_range(
     dtm: pendulum.DateTime, start: str, end: str, *, inclusive: bool = False, week_start: Weekday = ...
@@ -193,7 +204,7 @@ def snap_range(
     """
     start_dtm = snap(dtm, start, week_start=week_start)
     end_dtm = snap(dtm, end, week_start=week_start)
-    if start_dtm > end_dtm:
+    if _get_elapsed_time(start_dtm, end_dtm) < dt.timedelta(0):
         msg = f"The start of the range ({start!r}) is after the end ({end!r})."
         raise SnaptimeError(msg)
     if inclusive:
