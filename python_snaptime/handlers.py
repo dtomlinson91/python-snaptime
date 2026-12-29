@@ -5,9 +5,9 @@ import pendulum
 from python_snaptime.models import Action, Snaptime, Unit, Weekday
 
 
-def _localize(local: pendulum.DateTime, dtm: pendulum.DateTime) -> pendulum.DateTime:
+def _localize(local: pendulum.DateTime, dtm: pendulum.DateTime, fold: int) -> pendulum.DateTime:
     parts = (local.year, local.month, local.day, local.hour, local.minute, local.second, local.microsecond)
-    result = dtm.create(*parts, tz=dtm.tz, fold=dtm.fold)
+    result = dtm.create(*parts, tz=dtm.tz, fold=fold)
     if result.naive() != local:
         # pendulum moves a local time that does not exist forward with fold=1 and back with fold=0
         result = dtm.create(*parts, tz=dtm.tz, fold=1)
@@ -43,7 +43,9 @@ def _handle_snap_cases(
         local = local.set(month=month, day=1, hour=0, minute=0, second=0, microsecond=0)
     elif snap.unit == Unit.YEAR:
         local = local.start_of("year")
-    return _localize(local, dtm)
+    # a period longer than an hour can contain its first local time twice, and starts at the earlier one
+    is_within_hour = snap.unit in (Unit.SECOND, Unit.MINUTE) or (snap.unit == Unit.HOUR and multiple == 1)
+    return _localize(local, dtm, fold=dtm.fold if is_within_hour else 0)
 
 
 def _handle_addition_cases(snap: Snaptime, dtm: pendulum.DateTime) -> pendulum.DateTime:

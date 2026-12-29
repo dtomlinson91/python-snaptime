@@ -567,6 +567,37 @@ class TestSnap:
         assert result.tzinfo is dtm.tzinfo
 
     @pytest.mark.parametrize(
+        "make_datetime",
+        [
+            lambda hour, fold: pendulum.datetime(2024, 10, 27, hour, 30, tz="Europe/Berlin", fold=fold),
+            lambda hour, fold: datetime(2024, 10, 27, hour, 30, tzinfo=ZoneInfo("Europe/Berlin"), fold=fold),
+        ],
+        ids=["pendulum", "datetime"],
+    )
+    @pytest.mark.parametrize(
+        "hour,fold,snaptime,expected",
+        [
+            (2, 1, "@2h", "2024-10-27T02:00:00+02:00"),
+            (3, 1, "@2h", "2024-10-27T02:00:00+02:00"),
+            (2, 0, "@h", "2024-10-27T02:00:00+02:00"),
+            (2, 1, "@h", "2024-10-27T02:00:00+01:00"),
+        ],
+    )
+    def test_snap_hour_that_occurs_twice(
+        self, make_datetime: Callable[[int, int], datetime], hour: int, fold: int, snaptime: str, expected: str
+    ):
+        # arrange
+        dtm = make_datetime(hour, fold)
+
+        # act
+        result = snap(dtm, snaptime)
+
+        # assert
+        assert result.isoformat() == expected
+        assert type(result) is type(dtm)
+        assert result.tzinfo is dtm.tzinfo
+
+    @pytest.mark.parametrize(
         "dtm",
         [
             pendulum.datetime(3000, 6, 15, 12, 0, 0, 123457, tz="Europe/London"),
