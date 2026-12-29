@@ -212,7 +212,7 @@ def snap_range(
         if elapsed == dt.timedelta(0):
             msg = f"The range from {start!r} to {end!r} is empty. An inclusive range must not be empty."
             raise SnaptimeError(msg)
-        end_dtm -= dt.timedelta(microseconds=1) if isinstance(end_dtm, dt.datetime) else dt.timedelta(days=1)
+        end_dtm = snap(end_dtm, "-1us" if isinstance(end_dtm, dt.datetime) else "-1d")
     return start_dtm, end_dtm
 
 
