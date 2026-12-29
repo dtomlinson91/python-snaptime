@@ -41,6 +41,16 @@ def _apply_snaptimes_to_date(date: dt.date, snaptimes: Sequence[Snaptime], week_
     return _apply_snaptimes(midnight, snaptimes, week_start)
 
 
+def _convert_to_datetime(dtm: pendulum.DateTime, tz: dt.tzinfo) -> dt.datetime:
+    local = dt.datetime.combine(dtm.date(), dtm.time())
+    for fold in (0, 1):
+        result = local.replace(tzinfo=tz, fold=fold)
+        if result.utcoffset() == dtm.utcoffset():
+            return result
+    # pendulum uses a fixed utc offset for a tzinfo that it does not recognize
+    return local.replace(tzinfo=dtm.tzinfo, fold=dtm.fold).astimezone(tz)
+
+
 def _transform_datetime(
     dtm: pendulum.DateTime | dt.datetime | pendulum.Date | dt.date,
     snaptimes: Sequence[Snaptime],
@@ -52,7 +62,7 @@ def _transform_datetime(
         result = _apply_snaptimes(to_pendulum(dtm), snaptimes, week_start)
         if dtm.tzinfo is not None and dtm.tzinfo.utcoffset(dtm) is not None:
             # aware
-            return dt.datetime.fromtimestamp(result.timestamp(), tz=dtm.tzinfo)
+            return _convert_to_datetime(result, dtm.tzinfo)
         # naive
         return dt.datetime.combine(result.date(), result.time())
     if isinstance(dtm, pendulum.Date):
@@ -135,6 +145,17 @@ def snap(
     return apply(dtm, parse(snap), week_start=week_start)
 
 
+def _get_elapsed_time(start: dt.date, end: dt.date) -> dt.timedelta:
+    if not isinstance(start, dt.datetime) or not isinstance(end, dt.datetime):
+        return dt.timedelta(days=end.toordinal() - start.toordinal())
+    elapsed = dt.datetime.combine(end.date(), end.time()) - dt.datetime.combine(start.date(), start.time())
+    start_offset, end_offset = start.utcoffset(), end.utcoffset()
+    if start_offset is None or end_offset is None:
+        return elapsed
+    # python ignores the utc offsets when it compares or subtracts datetimes with the same tzinfo
+    return elapsed - (end_offset - start_offset)
+
+
 @overload
 def snap_range(
     dtm: pendulum.DateTime, start: str, end: str, *, inclusive: bool = False, week_start: Weekday = ...
@@ -194,14 +215,15 @@ def snap_range(
     """
     start_dtm = snap(dtm, start, week_start=week_start)
     end_dtm = snap(dtm, end, week_start=week_start)
-    if start_dtm > end_dtm:
+    elapsed = _get_elapsed_time(start_dtm, end_dtm)
+    if elapsed < dt.timedelta(0):
         msg = f"The start of the range ({start!r}) is after the end ({end!r})."
         raise SnaptimeError(msg)
     if inclusive:
-        if start_dtm == end_dtm:
+        if elapsed == dt.timedelta(0):
             msg = f"The range from {start!r} to {end!r} is empty. An inclusive range must not be empty."
             raise SnaptimeError(msg)
-        end_dtm -= dt.timedelta(microseconds=1) if isinstance(end_dtm, dt.datetime) else dt.timedelta(days=1)
+        end_dtm = snap(end_dtm, "-1us" if isinstance(end_dtm, dt.datetime) else "-1d")
     return start_dtm, end_dtm
 
 
