@@ -40,6 +40,16 @@ def _apply_snaptimes_to_date(date: dt.date, snaptimes: Sequence[Snaptime], week_
     return _apply_snaptimes(midnight, snaptimes, week_start)
 
 
+def _convert_to_datetime(dtm: pendulum.DateTime, tz: dt.tzinfo) -> dt.datetime:
+    local = dt.datetime.combine(dtm.date(), dtm.time())
+    for fold in (0, 1):
+        result = local.replace(tzinfo=tz, fold=fold)
+        if result.utcoffset() == dtm.utcoffset():
+            return result
+    # pendulum uses a fixed utc offset for a tzinfo that it does not recognize
+    return local.replace(tzinfo=dtm.tzinfo, fold=dtm.fold).astimezone(tz)
+
+
 def _transform_datetime(
     dtm: pendulum.DateTime | dt.datetime | pendulum.Date | dt.date,
     snaptimes: Sequence[Snaptime],
@@ -51,7 +61,7 @@ def _transform_datetime(
         result = _apply_snaptimes(pendulum.instance(dtm), snaptimes, week_start)
         if dtm.tzinfo is not None and dtm.tzinfo.utcoffset(dtm) is not None:
             # aware
-            return dt.datetime.fromtimestamp(result.timestamp(), tz=dtm.tzinfo)
+            return _convert_to_datetime(result, dtm.tzinfo)
         # naive
         return dt.datetime.combine(result.date(), result.time())
     if isinstance(dtm, pendulum.Date):

@@ -617,6 +617,30 @@ class TestSnap:
         assert type(result) is type(dtm)
         assert result.tzinfo is dtm.tzinfo
 
+    def test_snap_datetime_custom_tzinfo_across_dst(self):
+        # arrange
+        london = ZoneInfo("Europe/London")
+
+        class CustomTimezone(tzinfo):
+            def utcoffset(self, dt: datetime | None) -> timedelta | None:
+                return None if dt is None else london.utcoffset(dt.replace(tzinfo=london))
+
+            def dst(self, dt: datetime | None) -> timedelta | None:
+                return None if dt is None else london.dst(dt.replace(tzinfo=london))
+
+            def tzname(self, dt: datetime | None) -> str | None:
+                return None
+
+        dtm = datetime(2024, 10, 26, 12, tzinfo=CustomTimezone())
+
+        # act
+        result = snap(dtm, "+24h")
+
+        # assert
+        assert result.isoformat() == "2024-10-27T11:00:00+00:00"
+        assert type(result) is datetime
+        assert result.tzinfo is dtm.tzinfo
+
     @pytest.fixture()
     def local_tz_with_dst(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setenv("TZ", "Europe/London")
