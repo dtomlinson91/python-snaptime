@@ -1,5 +1,6 @@
 import re
 import time
+from collections.abc import Callable
 from dataclasses import FrozenInstanceError
 from datetime import date, datetime, timedelta, timezone, tzinfo
 from zoneinfo import ZoneInfo
@@ -491,6 +492,67 @@ class TestSnap:
         # assert
         assert result == datetime(2024, 11, 3, 0, 0, 0, tzinfo=ZoneInfo("America/New_York"))
         assert result.utcoffset() == timedelta(hours=-4)
+
+    @pytest.mark.parametrize(
+        "dtm",
+        [
+            pendulum.datetime(2024, 4, 26, 12, tz="Africa/Cairo", fold=0),
+            datetime(2024, 4, 26, 12, tzinfo=ZoneInfo("Africa/Cairo"), fold=0),
+        ],
+        ids=["pendulum", "datetime"],
+    )
+    @pytest.mark.parametrize("snaptime", ["@d", "@24h", "@w5"])
+    def test_snap_day_without_midnight(self, dtm: datetime, snaptime: str):
+        # act
+        result = snap(dtm, snaptime)
+
+        # assert
+        # clocks in cairo went from 00:00 to 01:00 on this day
+        assert result.isoformat() == "2024-04-26T01:00:00+03:00"
+        assert type(result) is type(dtm)
+        assert result.tzinfo is dtm.tzinfo
+
+    @pytest.mark.parametrize(
+        "make_datetime",
+        [
+            lambda day: pendulum.datetime(2024, 11, day, 12, tz="America/Havana", fold=1),
+            lambda day: datetime(2024, 11, day, 12, tzinfo=ZoneInfo("America/Havana"), fold=1),
+        ],
+        ids=["pendulum", "datetime"],
+    )
+    @pytest.mark.parametrize("day,snaptime", [(3, "@d"), (3, "@24h"), (2, "+1d@d"), (5, "@w0")])
+    def test_snap_day_with_two_midnights(self, make_datetime: Callable[[int], datetime], day: int, snaptime: str):
+        # arrange
+        dtm = make_datetime(day)
+
+        # act
+        result = snap(dtm, snaptime)
+
+        # assert
+        # clocks in havana went from 01:00 back to 00:00 on this day
+        assert result.isoformat() == "2024-11-03T00:00:00-04:00"
+        assert type(result) is type(dtm)
+        assert result.tzinfo is dtm.tzinfo
+
+    @pytest.mark.parametrize(
+        "dtm",
+        [
+            pendulum.datetime(3000, 6, 15, 12, 0, 0, 123457, tz="Europe/London"),
+            datetime(3000, 6, 15, 12, 0, 0, 123457, tzinfo=ZoneInfo("Europe/London")),
+            datetime(3000, 6, 15, 12, 0, 0, 123457, tzinfo=timezone.utc),
+            datetime(1000, 6, 15, 12, 0, 0, 123457, tzinfo=timezone.utc),
+        ],
+        ids=["pendulum", "datetime_zoneinfo", "datetime_utc", "datetime_utc_past"],
+    )
+    @pytest.mark.parametrize("snaptime,microsecond", [("now", 123457), ("+1us", 123458)])
+    def test_snap_far_date_keeps_microseconds(self, dtm: datetime, snaptime: str, microsecond: int):
+        # act
+        result = snap(dtm, snaptime)
+
+        # assert
+        assert result == dtm.replace(microsecond=microsecond)
+        assert type(result) is type(dtm)
+        assert result.tzinfo is dtm.tzinfo
 
     @pytest.fixture()
     def local_tz_with_dst(self, monkeypatch: pytest.MonkeyPatch):
@@ -1092,6 +1154,138 @@ class TestSnapRange:
         for result_dtm in result:
             assert type(result_dtm) is type(dtm)
             assert result_dtm.tzinfo == dtm.tzinfo
+
+    @pytest.mark.parametrize(
+        "dtm",
+        [
+            pendulum.datetime(2024, 10, 27, 1, 45, tz="Europe/London", fold=0),
+            datetime(2024, 10, 27, 1, 45, tzinfo=ZoneInfo("Europe/London"), fold=0),
+        ],
+        ids=["pendulum", "datetime"],
+    )
+    @pytest.mark.parametrize(
+        "end,inclusive,end_utc",
+        [
+            ("+30m", False, datetime(2024, 10, 27, 1, 15, tzinfo=timezone.utc)),
+            ("+30m", True, datetime(2024, 10, 27, 1, 14, 59, 999999, tzinfo=timezone.utc)),
+            ("+60m", True, datetime(2024, 10, 27, 1, 44, 59, 999999, tzinfo=timezone.utc)),
+        ],
+        ids=["end_has_earlier_local_time", "end_has_earlier_local_time_inclusive", "end_has_same_local_time_inclusive"],
+    )
+    def test_snap_range_clocks_go_back(self, dtm: datetime, end: str, inclusive: bool, end_utc: datetime):
+        # act
+        result = snap_range(dtm, "now", end, inclusive=inclusive)
+
+        # assert
+        # python ignores fold when it compares datetimes with the same tzinfo
+        assert [result_dtm.astimezone(timezone.utc) for result_dtm in result] == [
+            datetime(2024, 10, 27, 0, 45, tzinfo=timezone.utc),
+            end_utc,
+        ]
+        assert [result_dtm.utcoffset() for result_dtm in result] == [timedelta(hours=1), timedelta(0)]
+        for result_dtm in result:
+            assert type(result_dtm) is type(dtm)
+            assert result_dtm.tzinfo is dtm.tzinfo
+
+    @pytest.mark.parametrize(
+        "dtm",
+        [
+            pendulum.datetime(2024, 10, 27, 1, 15, tz="Europe/London", fold=1),
+            datetime(2024, 10, 27, 1, 15, tzinfo=ZoneInfo("Europe/London"), fold=1),
+        ],
+        ids=["pendulum", "datetime"],
+    )
+    @pytest.mark.parametrize("inclusive", [False, True])
+    @pytest.mark.parametrize("end", ["-30m", "-60m"])
+    def test_snap_range_clocks_go_back_reversed(self, dtm: datetime, end: str, inclusive: bool):
+        # act/assert
+        with pytest.raises(
+            SnaptimeError, match=re.escape(f"The start of the range ('now') is after the end ('{end}').")
+        ):
+            snap_range(dtm, "now", end, inclusive=inclusive)
+
+    @pytest.mark.parametrize(
+        "dtm,end,end_utc",
+        [
+            (
+                datetime(2024, 3, 31, 0, 30, tzinfo=timezone.utc),
+                "+30m",
+                datetime(2024, 3, 31, 0, 59, 59, 999999, tzinfo=timezone.utc),
+            ),
+            (
+                datetime(2024, 10, 27, 0, 0, tzinfo=timezone.utc),
+                "+90m",
+                datetime(2024, 10, 27, 1, 29, 59, 999999, tzinfo=timezone.utc),
+            ),
+        ],
+        ids=["clocks_go_forward", "clocks_go_back"],
+    )
+    @pytest.mark.parametrize("input_type", [pendulum.DateTime, datetime], ids=["pendulum", "datetime"])
+    def test_snap_range_clock_change_inclusive_end(
+        self, input_type: type[datetime], dtm: datetime, end: str, end_utc: datetime
+    ):
+        # arrange
+        local_dtm = dtm.astimezone(ZoneInfo("Europe/London"))
+        if input_type is pendulum.DateTime:
+            local_dtm = pendulum.instance(local_dtm)
+
+        # act
+        result = snap_range(local_dtm, "now", end, inclusive=True)
+
+        # assert
+        assert [result_dtm.astimezone(timezone.utc) for result_dtm in result] == [dtm, end_utc]
+        assert result[1].utcoffset() == timedelta(0)
+        for result_dtm in result:
+            assert type(result_dtm) is input_type
+            assert result_dtm.tzinfo is local_dtm.tzinfo
+
+    @pytest.mark.parametrize(
+        "dtm",
+        [
+            pendulum.datetime(2024, 4, 26, 12, tz="Africa/Cairo", fold=0),
+            datetime(2024, 4, 26, 12, tzinfo=ZoneInfo("Africa/Cairo"), fold=0),
+        ],
+        ids=["pendulum", "datetime"],
+    )
+    @pytest.mark.parametrize(
+        "start,end,expected",
+        [
+            ("@d", "+1d@d", ["2024-04-26T01:00:00+03:00", "2024-04-27T00:00:00+03:00"]),
+            ("-1d@d", "@d", ["2024-04-25T00:00:00+02:00", "2024-04-26T01:00:00+03:00"]),
+        ],
+        ids=["today", "yesterday"],
+    )
+    def test_snap_range_day_without_midnight(self, dtm: datetime, start: str, end: str, expected: list[str]):
+        # act
+        result = snap_range(dtm, start, end)
+
+        # assert
+        assert [result_dtm.isoformat() for result_dtm in result] == expected
+        for result_dtm in result:
+            assert type(result_dtm) is type(dtm)
+            assert result_dtm.tzinfo is dtm.tzinfo
+
+    @pytest.mark.parametrize(
+        "dtm",
+        [
+            pendulum.datetime(9999, 12, 31, 22, tz="America/New_York"),
+            datetime(9999, 12, 31, 22, tzinfo=ZoneInfo("America/New_York")),
+        ],
+        ids=["pendulum", "datetime"],
+    )
+    def test_snap_range_last_day_of_year_9999(self, dtm: datetime):
+        # act
+        result = snap_range(dtm, "@d", "now")
+
+        # assert
+        # 22:00 in new york is in the year 10000 in utc
+        assert [result_dtm.isoformat() for result_dtm in result] == [
+            "9999-12-31T00:00:00-05:00",
+            "9999-12-31T22:00:00-05:00",
+        ]
+        for result_dtm in result:
+            assert type(result_dtm) is type(dtm)
+            assert result_dtm.tzinfo is dtm.tzinfo
 
     def test_snap_range_week_start_default_is_monday(self):
         # act
