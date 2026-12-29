@@ -4,8 +4,44 @@ All notable changes to this project are documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.1.1] - 2026-10-31
+## [1.1.2] - 2026-12-29
 
+### 🐛 Bug Fixes
+
+- Skip generation until the tag reaches the default branch
+- Correct `snap` and `snap_range` when the clocks change
+
+    - `snap_range` compares the start and the end in real time, so it accepts valid ranges and rejects reversed ranges when clocks go back
+    - `snap_range` with `inclusive=True` gives the correct end for a `datetime` when the range ends near a clock change
+    - `@d`, `@2h` and other snaps give the first time that exists in the period, for example 01:00 when clocks skip midnight.
+    - an aware `datetime` keeps its exact microseconds at far dates
+
+- Correct `snap` and `snap_range` for any `tzinfo`
+
+    - a `datetime` with a custom `tzinfo` or a `dateutil` timezone gives the correct time after a clock change
+    - a `ZoneInfo` without a key, `dateutil.tz.tzlocal()` and `pytz.FixedOffset` no longer raise an error
+    - a `pendulum.DateTime` built directly with a `ZoneInfo` keeps its timezone
+
+
+### 📘 Documentation
+
+- Exclude ui text from the writing style rules
+- Rename example variable from now to dtm to avoid shadowing NOW
+- Manage the claude.md with config-builder
+- Remove the config-builder header from the claude.md
+- Update the shared agent docs
+- Point to the test matrix for the python versions
+- Add the pendulum 3 and datetime type rules for agents
+
+### 🛠 Refactor
+
+- Replace the claude.md with an agents.md and its docs
+
+### 🧱 Build
+
+- Replace make with just
+
+## [1.1.1] - 2026-10-31
 
 ### ✨ Features
 
@@ -33,7 +69,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 A minor release. It adds a public API to parse, apply, compile and check snaptime strings, and it removes the pydantic dependency. pendulum is now the only runtime dependency.
 
-### 🎯 Highlights
+#### 🎯 Highlights
 
 - `parse` and `apply` parse a snaptime string once and apply it to many datetimes. `compile` returns a reusable object, like `re.compile`
 
@@ -43,7 +79,7 @@ A minor release. It adds a public API to parse, apply, compile and check snaptim
 
 - Invalid snaptime strings raise `SnaptimeError`, a subclass of `ValueError`. `is_valid` checks a string without an exception
 
-### 🚨 Migration Notes
+#### 🚨 Migration Notes
 
 - This release has a breaking change in a minor version. The risk to users is low
 
@@ -95,13 +131,13 @@ A minor release. It adds a public API to parse, apply, compile and check snaptim
 
 A major release. It removes support for Python 3.9, keeps the timezone of aware datetimes, and rejects snaptime strings that contain unknown characters.
 
-### 🎯 Highlights
+#### 🎯 Highlights
 
 - Support for pendulum 2. The package now accepts `pendulum>=2,<4`
 
 - `snap` now returns an aware `datetime.datetime` with the same `tzinfo` as the input
 
-### 🚨 Migration Notes
+#### 🚨 Migration Notes
 
 - The minimum Python version is now 3.10. Python 3.9 is not supported
 
@@ -130,11 +166,11 @@ A major release. It removes support for Python 3.9, keeps the timezone of aware 
 
 ## [0.1.0] - 2025-01-01
 
-
 ### ✨ Features
 
 - Initial release
 
+[1.1.2]: https://github.com/dtomlinson91/python-snaptime/compare/v1.1.1..v1.1.2
 [1.1.1]: https://github.com/dtomlinson91/python-snaptime/compare/v1.1.0..v1.1.1
 [1.1.0]: https://github.com/dtomlinson91/python-snaptime/compare/v1.0.0..v1.1.0
 [1.0.0]: https://github.com/dtomlinson91/python-snaptime/compare/v0.1.1..v1.0.0
